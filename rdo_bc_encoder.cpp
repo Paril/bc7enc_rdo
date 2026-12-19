@@ -391,6 +391,7 @@ namespace rdo_bc
 			printf("  Generate Mipmaps: %u\n", m_params.m_generate_mipmaps);
 			printf("    Generation method: %s\n", get_mipmap_generation_method_name(m_params.m_mipmap_method));
 			printf("  Move Red to Alpha channel: %u\n", m_params.m_red_to_alpha);
+			printf("  Alpha bleed: %u\n", m_params.m_alpha_bleed);
 
 			printf("BC1-5 parameters:\n");
 			printf("  BC45 channels: %u %u\n", m_params.m_bc45_channel0, m_params.m_bc45_channel1);
@@ -468,6 +469,9 @@ namespace rdo_bc
 
 			temp.swap(m_source_image);
 		}
+
+		if (m_params.m_alpha_bleed && !m_params.m_red_to_alpha)
+			utils::alpha_bleed(m_source_image);
 
 		m_source_image.crop_dup_borders((m_source_image.width() + 3) & ~3, (m_source_image.height() + 3) & ~3);
 

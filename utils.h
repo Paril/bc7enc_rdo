@@ -2086,6 +2086,8 @@ inline const char* get_mipmap_generation_method_name(mipmap_generation_method me
 	}
 }
 
+void alpha_bleed(image_u8& image);
+
 class image_u8_mip
 {
 public:

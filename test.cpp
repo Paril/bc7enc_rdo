@@ -30,6 +30,7 @@ static int print_usage()
 	fprintf(stderr, "-mP Filter mipmaps for sRGB data (use when generating mipmaps and -s is specified).\n");
 	fprintf(stderr, "-mN Filter mipmaps for normal map data.\n");
 	fprintf(stderr, "-r2a Move red channel to alpha channel (used for Doom3 normal maps)\n");
+	fprintf(stderr, "-bleed Alpha bleed: Fill the RGB of fully transparent texels with the colors of nearby texels, so they don't fringe when filtered or mipmapped. Alpha is unchanged.\n");
 	fprintf(stderr, "-o Write output files to the source file's directory, instead of the current directory.\n");
 	fprintf(stderr, "-1 Encode to BC1. Use -L# option to set the base BC1 encoder's quality (default is 18 - highest quality).\n");
 	fprintf(stderr, "-3 Encode to BC3. Use -L# option to set the base BC1 encoder's quality (default is 18 - highest quality).\n");
@@ -613,7 +614,10 @@ int main(int argc, char* argv[])
 				}
 				case 'b':
 				{
-					rp.m_use_bc1_3color_mode_for_black = false;
+					if (strcmp(pArg, "-bleed") == 0)
+						rp.m_alpha_bleed = true;
+					else
+						rp.m_use_bc1_3color_mode_for_black = false;
 					break;
 				}
 				case 'c':
