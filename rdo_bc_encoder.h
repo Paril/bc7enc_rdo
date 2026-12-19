@@ -42,6 +42,8 @@ namespace rdo_bc
 			m_generate_mipmaps = false;
 			m_mipmap_method = utils::mipmap_generation_method_LinearBox;
 
+			m_alpha_bleed = false;
+
 			m_bc1_mode = rgbcx::bc1_approx_mode::cBC1Ideal;
 			m_use_bc1_3color_mode = true;
 
@@ -99,6 +101,8 @@ namespace rdo_bc
 
 		bool m_generate_mipmaps;
 		utils::mipmap_generation_method m_mipmap_method;
+
+		bool m_alpha_bleed;
 
 		rgbcx::bc1_approx_mode m_bc1_mode;
 		bool m_use_bc1_3color_mode;

@@ -2,6 +2,7 @@
 #include "utils.h"
 #include "lodepng.h"
 #include "miniz.h"
+#include <deque>
 
 // DG: also support stb_image for input
 #define STBI_NO_PNG // handled by lodepng
@@ -1051,6 +1052,126 @@ uint32_t get_deflate_size(const void* pData, size_t data_size)
 		return UINT32_MAX;
 
 	return (uint32_t)comp_size;
+}
+
+// https://github.com/EgoMoose/alpha-bleed
+
+static const int ALPHA_BLEED_NEIGHBOR_OFFSETS[8][2] =
+{
+	{ -1, -1 },
+	{ 0, -1 },
+	{ 1, -1 },
+	{ -1, 0 },
+	{ 1, 0 },
+	{ -1, 1 },
+	{ 0, 1 },
+	{ 1, 1 },
+};
+
+void alpha_bleed(image_u8& image)
+{
+	const uint32_t width = image.width();
+	const uint32_t height = image.height();
+
+	std::vector<bool> visited((size_t)width * height, false);
+	std::vector<bool> can_sample((size_t)width * height, false);
+	std::deque<std::pair<uint32_t, uint32_t>> pixel_queue;
+
+	auto for_each_neighbor = [&](uint32_t x, uint32_t y, auto&& func)
+	{
+		for (const auto& offset : ALPHA_BLEED_NEIGHBOR_OFFSETS)
+		{
+			const int x_neighbor = (int)x + offset[0];
+			const int y_neighbor = (int)y + offset[1];
+
+			if (x_neighbor < 0 || x_neighbor >= (int)width || y_neighbor < 0 || y_neighbor >= (int)height)
+				continue;
+
+			func((uint32_t)x_neighbor, (uint32_t)y_neighbor);
+		}
+	};
+
+	for (uint32_t y = 0; y < height; y++)
+	{
+		for (uint32_t x = 0; x < width; x++)
+		{
+			const size_t flat_index = (size_t)y * width + x;
+
+			if (image(x, y).a != 0)
+			{
+				visited[flat_index] = true;
+				can_sample[flat_index] = true;
+				continue;
+			}
+
+			bool has_opaque_neighbor = false;
+			for_each_neighbor(x, y, [&](uint32_t x_neighbor, uint32_t y_neighbor)
+			{
+				if (image(x_neighbor, y_neighbor).a != 0)
+					has_opaque_neighbor = true;
+			});
+
+			if (has_opaque_neighbor)
+			{
+				visited[flat_index] = true;
+				pixel_queue.push_back(std::make_pair(x, y));
+			}
+
+			image(x, y).set(0, 0, 0, 0);
+		}
+	}
+
+	std::vector<size_t> mutated_pixels;
+	while (!pixel_queue.empty())
+	{
+		const size_t queue_length = pixel_queue.size();
+		mutated_pixels.clear();
+
+		for (size_t i = 0; i < queue_length; i++)
+		{
+			const uint32_t x = pixel_queue.front().first;
+			const uint32_t y = pixel_queue.front().second;
+			pixel_queue.pop_front();
+
+			const size_t flat_index = (size_t)y * width + x;
+
+			uint32_t color_r = 0, color_g = 0, color_b = 0;
+			uint32_t contributing = 0;
+
+			for_each_neighbor(x, y, [&](uint32_t x_neighbor, uint32_t y_neighbor)
+			{
+				const size_t flat_neighbor_index = (size_t)y_neighbor * width + x_neighbor;
+
+				if (can_sample[flat_neighbor_index])
+				{
+					const color_quad_u8& neighbor_pixel = image(x_neighbor, y_neighbor);
+
+					color_r += neighbor_pixel.r;
+					color_g += neighbor_pixel.g;
+					color_b += neighbor_pixel.b;
+
+					contributing++;
+				}
+				else if (!visited[flat_neighbor_index])
+				{
+					visited[flat_neighbor_index] = true;
+					pixel_queue.push_back(std::make_pair(x_neighbor, y_neighbor));
+				}
+			});
+
+			// round to nearest (the original truncates)
+			const uint32_t denominator = std::max(1u, contributing);
+			image(x, y).set(
+				(uint8_t)((color_r + denominator / 2) / denominator),
+				(uint8_t)((color_g + denominator / 2) / denominator),
+				(uint8_t)((color_b + denominator / 2) / denominator),
+				0);
+			mutated_pixels.push_back(flat_index);
+		}
+
+		for (size_t flat_index : mutated_pixels)
+			can_sample[flat_index] = true;
+	}
 }
 
 } // namespace utils
